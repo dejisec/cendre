@@ -1,73 +1,38 @@
 SHELL := /bin/bash
 
-DOCKER_COMPOSE ?= docker compose
-DC_FILE        := -f docker-compose.yml
+.PHONY: help install run verify test_worker test_frontend test_e2e deploy
 
-BACKEND_DIR    := backend
-FRONTEND_DIR   := frontend
-
-.PHONY: help run run_detached down logs build \
-	test_backend test_frontend test_e2e test_all \
-	format backend_fmt frontend_lint \
-	_stack_up _stack_up_detached _stack_down
+E2E_URL ?= http://127.0.0.1:8787
 
 help:
 	@echo "Cendre – common workflows"
 	@echo
-	@echo "Dev stack:"
-	@echo "  make run           # start full stack with docker-compose (foreground)"
-	@echo "  make run_detached  # start full stack in background (-d)"
-	@echo "  make down          # stop stack and remove containers"
-	@echo "  make logs          # follow logs for all services"
-	@echo "  make build         # build all docker images"
-	@echo
-	@echo "Tests:"
-	@echo "  make test_backend      # cargo test in backend/"
-	@echo "  make test_frontend     # npm test in frontend/ (unit/component)"
-	@echo "  make test_e2e          # Playwright e2e tests against docker-compose stack"
-	@echo "  make test_all          # backend + frontend + e2e"
-	@echo
-	@echo "Code quality:"
-	@echo "  make format            # cargo fmt + frontend lint"
+	@echo "  make install        # install dependencies"
+	@echo "  make run            # build and serve everything at http://127.0.0.1:8787"
+	@echo "  make verify         # types, lint, all unit tests and the build"
+	@echo "  make test_worker    # API and storage tests, in the Workers runtime"
+	@echo "  make test_frontend  # component and crypto tests"
+	@echo "  make test_e2e       # browser tests against E2E_URL (needs 'make run')"
+	@echo "  make deploy         # verify, then deploy to Cloudflare"
 
-_stack_up:
-	$(DOCKER_COMPOSE) $(DC_FILE) up
+install:
+	npm ci
+	npm ci --prefix frontend
 
-_stack_up_detached:
-	$(DOCKER_COMPOSE) $(DC_FILE) up -d
+run:
+	npm run dev
 
-_stack_down:
-	$(DOCKER_COMPOSE) $(DC_FILE) down
+verify:
+	npm run verify
 
-run: _stack_up
-
-run_detached: _stack_up_detached
-
-down: _stack_down
-
-logs:
-	$(DOCKER_COMPOSE) $(DC_FILE) logs -f
-
-build:
-	$(DOCKER_COMPOSE) $(DC_FILE) build
-
-test_backend:
-	cd $(BACKEND_DIR) && cargo test
+test_worker:
+	npm run test:worker
 
 test_frontend:
-	cd $(FRONTEND_DIR) && npm test
+	npm run test:frontend
 
-test_e2e: _stack_up_detached
-	cd $(FRONTEND_DIR) && npm run e2e
-	$(MAKE) _stack_down
+test_e2e:
+	CENDRE_E2E_BASE_URL=$(E2E_URL) npm run e2e
 
-test_all: test_backend test_frontend test_e2e
-
-backend_fmt:
-	cd $(BACKEND_DIR) && cargo fmt
-
-frontend_lint:
-	cd $(FRONTEND_DIR) && npm run lint
-
-format: backend_fmt frontend_lint
-
+deploy:
+	npm run deploy
