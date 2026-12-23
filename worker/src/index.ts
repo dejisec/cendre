@@ -41,11 +41,11 @@ export function visitorKey(ip: string | null): string {
   return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-/** Read the body, or return null as soon as it passes the size limit. */
+/** Read the body, or return null as soon as it passes the size limit. Throws on invalid UTF-8. */
 async function readBody(request: Request): Promise<string | null> {
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return null;
   if (!request.body) return "";
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   let size = 0;
   let out = "";
   for await (const chunk of request.body as ReadableStream<Uint8Array>) {
@@ -83,11 +83,10 @@ async function createSecret(request: Request, env: Env): Promise<Response> {
   if (!isJson(request.headers.get("content-type"))) {
     return text(415, "Expected request with `Content-Type: application/json`");
   }
-  const body = await readBody(request);
-  if (body === null) return text(413, "Failed to buffer the request body: length limit exceeded");
-
   let payload: unknown;
   try {
+    const body = await readBody(request);
+    if (body === null) return text(413, "Failed to buffer the request body: length limit exceeded");
     payload = JSON.parse(body);
   } catch {
     return text(400, "Failed to parse the request body as JSON");
@@ -122,12 +121,12 @@ export default {
     const readMatch = /^\/api\/secret\/([^/]+)$/.exec(pathname);
     if (pathname !== "/api/secrets" && !readMatch) return empty(404);
 
-    const { success } = await env.RATE_LIMITER.limit({
-      key: visitorKey(request.headers.get("cf-connecting-ip")),
-    });
-    if (!success) return error(429, "too many requests");
-
     try {
+      const { success } = await env.RATE_LIMITER.limit({
+        key: visitorKey(request.headers.get("cf-connecting-ip")),
+      });
+      if (!success) return error(429, "too many requests");
+
       if (readMatch) {
         // HEAD is refused on purpose: it would destroy the secret and return nothing.
         return request.method === "GET" ? await readSecret(readMatch[1]!, env) : empty(405, { Allow: "GET" });
@@ -135,7 +134,7 @@ export default {
       return request.method === "POST" ? await createSecret(request, env) : empty(405, { Allow: "POST" });
     } catch (err) {
       // Log the kind of failure only; a message could quote request data.
-      console.error(JSON.stringify({ event: "storage error", name: err instanceof Error ? err.name : "unknown" }));
+      console.error(JSON.stringify({ event: "request failed", name: err instanceof Error ? err.name : "unknown" }));
       return error(500, "internal storage error");
     }
   },

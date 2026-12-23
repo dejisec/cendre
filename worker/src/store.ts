@@ -25,13 +25,11 @@ export class SecretStore extends DurableObject<Env> {
 
   /** Return the secret and destroy it. Every later call returns null. */
   async take(): Promise<Omit<StoredSecret, "expiresAt"> | null> {
-    // These two calls are synchronous, so no other request can run between
-    // them and two readers can never both get the secret.
+    // Nothing else can run between this read and the delete, so two readers can
+    // never both get the secret. deleteAll also clears the alarm. If it fails,
+    // the secret stays readable instead of being lost.
     const secret = this.ctx.storage.kv.get<StoredSecret>(KEY);
     if (secret === undefined) return null;
-    this.ctx.storage.kv.delete(KEY);
-
-    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
 
     if (Date.now() >= secret.expiresAt) return null;
@@ -40,6 +38,11 @@ export class SecretStore extends DurableObject<Env> {
 
   /** Runs at the expiry time if nobody read the secret. */
   override async alarm(): Promise<void> {
-    await this.ctx.storage.deleteAll();
+    try {
+      await this.ctx.storage.deleteAll();
+    } catch {
+      // Failed alarms are only retried a few times, so schedule another try.
+      await this.ctx.storage.setAlarm(Date.now() + 60_000);
+    }
   }
 }

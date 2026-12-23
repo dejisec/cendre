@@ -17,7 +17,7 @@
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 60, "period": 60 } }
   ],
-  // Invocation logs would record every request URL. Only the Worker's own
-  // log lines are kept, and those never include ids, ciphertext or IVs.
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+  // Off on purpose: stored logs could carry request URLs, which contain live
+  // secret ids. Use `wrangler tail` to debug.
+  "observability": { "enabled": false }
 }

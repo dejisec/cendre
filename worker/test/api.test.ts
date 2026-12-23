@@ -78,6 +78,13 @@ describe("rejected requests", () => {
     expect(await res.text()).toMatch(/^Failed to parse the request body as JSON/);
   });
 
+  it("400 for invalid UTF-8, instead of storing altered text", async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify(valid));
+    bytes[bytes.indexOf("ciphertext-value".charCodeAt(0), 15)] = 0xff;
+    const res = await call("/api/secrets", { method: "POST", headers: { "content-type": "application/json" }, body: bytes });
+    expect(res.status).toBe(400);
+  });
+
   it("415 without a JSON content type", async () => {
     const res = await post(valid, { "content-type": "text/plain" });
     expect(res.status).toBe(415);
@@ -164,6 +171,15 @@ describe("rate limit", () => {
     expect((await send("/api/secrets", { method: "POST", body: JSON.stringify(valid) })).status).toBe(429);
     expect(keys).toEqual(["203.0.113.7", "203.0.113.7"]);
     expect((await read(id)).status).toBe(200);
+  });
+
+  it("answers a normal 500 if the limiter itself fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const brokenEnv = { ...env, RATE_LIMITER: { limit: async () => { throw new Error("down"); } } } as unknown as Env;
+    const res = await worker.fetch(new Request<unknown, IncomingRequestCfProperties>("https://cendre.test/api/secrets"), brokenEnv);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "internal storage error" });
+    vi.restoreAllMocks();
   });
 
   it("groups IPv6 visitors by /64", () => {

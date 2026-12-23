@@ -1,6 +1,6 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { newId } from "../src/index";
 import type { SecretStore, StoredSecret } from "../src/store";
 import { create, read } from "./helpers";
@@ -26,6 +26,17 @@ describe("one-time reads", () => {
     await read(id);
     expect(await storedKeys(id)).toBe(0);
     expect(await runDurableObjectAlarm(stubFor(id))).toBe(false);
+  });
+
+  it("keeps the secret readable if deleting it fails", async () => {
+    const id = await create();
+    await runInDurableObject<SecretStore, void>(stubFor(id), async (store, state) => {
+      const spy = vi.spyOn(state.storage, "deleteAll").mockRejectedValueOnce(new Error("disk"));
+      await expect(store.take()).rejects.toThrow("disk");
+      spy.mockRestore();
+    });
+    expect((await read(id)).status).toBe(200);
+    expect((await read(id)).status).toBe(404);
   });
 
   it("refuses to overwrite an existing secret", async () => {
@@ -66,6 +77,19 @@ describe("expiry", () => {
     expect(await runDurableObjectAlarm(stubFor(id))).toBe(true);
     expect(await storedKeys(id)).toBe(0);
     expect((await read(id)).status).toBe(404);
+  });
+
+  it("schedules another try if the alarm can't delete", async () => {
+    const id = await create();
+    await runInDurableObject<SecretStore, void>(stubFor(id), async (store, state) => {
+      const spy = vi.spyOn(state.storage, "deleteAll").mockRejectedValueOnce(new Error("disk"));
+      await state.storage.deleteAlarm();
+      await store.alarm();
+      spy.mockRestore();
+      expect(await state.storage.getAlarm()).toBeGreaterThan(Date.now());
+    });
+    expect(await runDurableObjectAlarm(stubFor(id))).toBe(true);
+    expect(await storedKeys(id)).toBe(0);
   });
 
   it("expires on its own after a short TTL", async () => {
