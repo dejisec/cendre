@@ -6,6 +6,8 @@ Cendre is a zero-knowledge secret sharing service. You paste a secret, your brow
 
 The secret is encrypted in your browser with AES-256-GCM before anything leaves the page. The server only ever receives ciphertext and an IV. The decryption key lives in the URL fragment (`#key`), so it never reaches the server and never lands in a log. The first successful read deletes the stored secret, so a second read returns `404`. If nobody reads it, it's deleted when its TTL runs out.
 
+Deleted doesn't mean unrecoverable straight away. Cloudflare keeps 30 days of recovery history for this kind of storage, and it can't be turned off. Someone who can deploy to the Cloudflare account could restore the ciphertext in that time, but decrypting it still takes the full link, because the key was never sent to the server.
+
 ## Running it
 
 You need Node 22 or newer. No Cloudflare account is needed to run it locally.

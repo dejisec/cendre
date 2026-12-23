@@ -180,8 +180,12 @@ export function ReadView() {
     <div className="stack center">
       <p className="muted">A one-time secret is waiting.</p>
       <p className="hint">
-        If it hasn't already been read, revealing decrypts it and permanently
-        deletes it from the server. Only continue when you're ready to read it.
+        If it hasn't already been read, revealing decrypts it and deletes it, so
+        this link won't work again. Only continue when you're ready to read it.
+      </p>
+      <p className="hint">
+        Our host, Cloudflare, can recover deleted data for up to 30 days. What
+        it holds stays encrypted, and the key is only in your link.
       </p>
       <Button block onClick={reveal}>
         reveal &amp; burn →
