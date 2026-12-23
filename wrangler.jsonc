@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cendre",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "frontend/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SECRETS", "class_name": "SecretStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SecretStore"] }],
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Invocation logs would record every request URL. Only the Worker's own
+  // log lines are kept, and those never include ids, ciphertext or IVs.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

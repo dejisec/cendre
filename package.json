@@ -1,0 +1,26 @@
+{
+  "name": "cendre",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && wrangler dev",
+    "build": "npm run build --prefix frontend",
+    "types": "wrangler types worker/worker-configuration.d.ts",
+    "check:worker": "npm run types && tsc -p worker/tsconfig.json",
+    "check:frontend": "tsc -p frontend/tsconfig.json",
+    "check:lint": "npm run lint --prefix frontend",
+    "test:worker": "vitest run --config worker/vitest.config.ts",
+    "test:frontend": "npm test --prefix frontend",
+    "verify": "node scripts/run-parallel.mjs check:worker check:frontend check:lint test:worker test:frontend build",
+    "compare": "node scripts/compare.mjs",
+    "e2e": "npm run e2e --prefix frontend",
+    "deploy": "npm run verify && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.177.0"
+  }
+}

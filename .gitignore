@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+worker/worker-configuration.d.ts
+frontend/test-results/
+frontend/playwright-report/
+.DS_Store
+.claude/
+
+# The global ~/.gitignore_global excludes "scripts"; keep this repo's.
+!/scripts/
